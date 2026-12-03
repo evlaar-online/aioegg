@@ -201,7 +201,7 @@
             "default_value": "carbon",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|regex:/^(vanilla|oxide|carbon|carbon-minimal)$/i",
+            "rules": "required|in:Vanilla,Oxide,Carbon,Carbon-Minimal,vanilla,oxide,carbon,carbon-minimal",
             "field_type": "text"
         },
         {
@@ -211,7 +211,7 @@
             "default_value": "unity",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|regex:/^(unity|ferrite)$/i",
+            "rules": "required|in:Unity,Ferrite,unity,ferrite",
             "field_type": "text"
         },
         {
@@ -221,7 +221,7 @@
             "default_value": "public",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|regex:/^(public|release|staging|aux01-staging|aux02)$/i",
+            "rules": "required|in:public,release,staging,aux01-staging,aux02,Public,Release,Staging,Aux01-Staging,Aux02",
             "field_type": "text"
         },
         {
