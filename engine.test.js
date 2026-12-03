@@ -16,6 +16,13 @@ function bash(script, env) {
 	return result;
 }
 
+function assertChoiceRule(rules, choices) {
+	assert.match(rules, /^required\|in:/);
+	assert.doesNotMatch(rules, /regex:/);
+	const listed = rules.slice("required|in:".length).split(",");
+	assert.deepStrictEqual(listed, choices);
+}
+
 function extractMarked(script, name) {
 	const start = script.indexOf(name + "() {");
 	const endMarker = "# end " + name;
@@ -167,9 +174,10 @@ assert.deepStrictEqual(facade.validateFrameworkVersion(), { ok: false, message: 
 restoreEnv();
 
 function expandStartup(startup, env) {
+	const command = startup.replace(/^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated 2>\/dev\/null \|\| true \); /, "");
 	const result = bash('eval echo "$STARTUP" | sed -e \'s/{{/${/g\' -e \'s/}}/}/g\'', {
 		...env,
-		STARTUP: startup
+		STARTUP: command
 	});
 	assert.strictEqual(result.status, 0, result.stderr);
 	return result.stdout.trim();
@@ -199,19 +207,20 @@ for (const eggName of eggs) {
 	const engineVar = egg.variables.find((variable) => variable.env_variable === "ENGINE");
 	assert.ok(engineVar, eggName);
 	assert.strictEqual(engineVar.default_value, "unity");
-	assert.match(engineVar.rules, /ferrite/);
-	assert.match(engineVar.rules, /\/i$/);
+	assertChoiceRule(engineVar.rules, ["unity", "ferrite"]);
 	assert.match(engineVar.description, /new-engine/);
 	assert.match(engineVar.description, /Oxide/);
 	const frameworkVar = egg.variables.find((variable) => variable.env_variable === "FRAMEWORK");
-	assert.match(frameworkVar.rules, /\/i$/);
+	assertChoiceRule(frameworkVar.rules, ["vanilla", "oxide", "carbon", "carbon-minimal"]);
+	assert.ok(frameworkVar.rules.split("|").pop().split(",").includes(frameworkVar.default_value));
 	assert.match(frameworkVar.description, /oxide folder/);
 	assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 	const version = egg.variables.find((variable) => variable.env_variable === "VERSION");
-	assert.match(version.rules, /\/i$/);
+	assertChoiceRule(version.rules, ["public", "release", "staging", "aux01-staging", "aux02"]);
 	assert.match(version.description, /Ignored when Game Engine is Ferrite/);
 
 	const startup = egg.startup;
+	assert.match(startup, /^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated/);
 	assert.doesNotMatch(startup, /MODDING_ROOT/);
 	assert.match(startup, /tr '\[:upper:\]' '\[:lower:\]'/);
 	const ferriteStartup = expandStartup(startup, { FRAMEWORK: "OXIDE" });
