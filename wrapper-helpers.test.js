@@ -365,8 +365,16 @@ assert.strictEqual(
 	"https://raw.githubusercontent.com/evlaar-online/aioegg/master/egg-rust--all-in-one4-0.json"
 );
 assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg:production"]);
+assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg-staging:staging"]);
 assert.ok(egg.docker_images["ghcr.io/sturdystubs/aioegg:production"]);
+assert.match(egg.startup, /tr '\[:upper:\]' '\[:lower:\]'/);
+assert.doesNotMatch(egg.startup, /MODDING_ROOT/);
+assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 assert.match(egg.startup, /-logfile - /);
+const gameEngine = egg.variables.find((variable) => variable.env_variable === "ENGINE");
+assert.strictEqual(gameEngine.default_value, "unity");
+assert.match(gameEngine.rules, /ferrite/);
+assert.match(egg.scripts.installation.script, /new-engine/);
 assert.doesNotMatch(egg.startup, /LOG_FILE/);
 assert.doesNotMatch(egg.startup, /-logfile \/dev\/null/);
 const queryPort = egg.variables.find((variable) => variable.env_variable === "QUERY_PORT");
