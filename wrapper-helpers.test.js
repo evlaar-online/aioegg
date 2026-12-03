@@ -15,7 +15,10 @@ const {
 	formatPosixDate,
 	hasLogTimestamp,
 	retargetUnityLogfile,
-	stampLogLines
+	stampLogLines,
+	ensureDedicatedExecutables,
+	closeSocketQuietly,
+	DEDICATED_EXECUTABLES
 } = require("./wrapper-helpers");
 
 const output = [];
@@ -262,6 +265,36 @@ const alreadyStdout = retargetUnityLogfile("./RustDedicated -logfile -");
 assert.strictEqual(alreadyStdout.unityLogPath, "");
 assert.strictEqual(alreadyStdout.startup, "./RustDedicated -logfile -");
 
+const chmodCalls = [];
+assert.deepStrictEqual(ensureDedicatedExecutables({
+	accessSync(file) { if (file === "missing") { const error = new Error("missing"); error.code = "ENOENT"; throw error; } },
+	chmodSync(file, mode) { chmodCalls.push([file, mode]); }
+}, ["RustDedicated", "missing", "bin/linux-x64/RustDedicated"]), ["RustDedicated", "bin/linux-x64/RustDedicated"]);
+assert.deepStrictEqual(chmodCalls, [
+	["RustDedicated", 0o755],
+	["bin/linux-x64/RustDedicated", 0o755]
+]);
+assert.deepStrictEqual(ensureDedicatedExecutables({
+	accessSync() {},
+	chmodSync(file) { if (file === "RustDedicated") throw new Error("eperm"); }
+}, ["RustDedicated", "runds.sh"]), ["runds.sh"]);
+assert.deepStrictEqual(DEDICATED_EXECUTABLES, ["RustDedicated", "runds.sh", "bin/linux-x64/RustDedicated"]);
+
+const socket = {
+	on(name, fn) {
+		this.listeners = this.listeners || {};
+		(this.listeners[name] = this.listeners[name] || []).push(fn);
+	},
+	terminate() {
+		const error = new Error("closed early");
+		const listeners = (this.listeners && this.listeners.error) || [];
+		if (!listeners.length) throw error;
+		listeners.forEach((fn) => fn(error));
+	}
+};
+closeSocketQuietly(socket);
+closeSocketQuietly(null);
+
 const acceptLogLine = createLogLineDeduper();
 const delivered = [];
 function deliver(source, line) {
@@ -356,6 +389,8 @@ assert.match(wrapper, /createGameOutputHandler\(writeStderr,/);
 assert.match(wrapper, /console\.log\(block\);/);
 assert.match(wrapper, /retargetUnityLogfile\(startupCmd\)/);
 assert.match(wrapper, /followUnityLog\(unityLogPath\)/);
+assert.match(wrapper, /ensureDedicatedExecutables\(fs\)/);
+assert.match(wrapper, /closeSocketQuietly\(socket\)/);
 assert.match(wrapper, /if \(!line \|\| hasLogTimestamp\(line\)\) continue;/);
 
 const egg = JSON.parse(fs.readFileSync("./egg-rust--all-in-one4-0.json", "utf8"));
@@ -368,6 +403,7 @@ assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg:production"]);
 assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg-staging:staging"]);
 assert.ok(egg.docker_images["ghcr.io/sturdystubs/aioegg:production"]);
 assert.match(egg.startup, /tr '\[:upper:\]' '\[:lower:\]'/);
+assert.match(egg.startup, /^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated/);
 assert.doesNotMatch(egg.startup, /MODDING_ROOT/);
 assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 assert.match(egg.startup, /-logfile - /);

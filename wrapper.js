@@ -15,7 +15,9 @@ const {
 	hasLogTimestamp,
 	retargetUnityLogfile,
 	stampLogLines,
-	unstampedLogLine
+	unstampedLogLine,
+	ensureDedicatedExecutables,
+	closeSocketQuietly
 } = require("./wrapper-helpers");
 
 // Every line that reaches the wrapper gets one YYYY-MM-DD HH:MM:SS prefix.
@@ -216,6 +218,7 @@ function followUnityLog(logPath) {
 }
 
 followUnityLog(unityLogPath);
+ensureDedicatedExecutables(fs);
 
 const gameProcess = spawn(spawnCmd, spawnArgs, {
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -307,9 +310,7 @@ function stopRconLifecycle() {
 	var socket = activeSocket;
 	activeSocket = null;
 	consoleSocket = null;
-	if (!socket) return;
-	try { socket.removeAllListeners(); } catch (e) {}
-	try { socket.terminate(); } catch (e) {}
+	closeSocketQuietly(socket);
 }
 
 function splitJsonObjects(text) {

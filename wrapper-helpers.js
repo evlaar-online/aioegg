@@ -325,7 +325,47 @@ function createTimestampedLogWriter(options) {
 	};
 }
 
+const DEDICATED_EXECUTABLES = [
+	"RustDedicated",
+	"runds.sh",
+	"bin/linux-x64/RustDedicated"
+];
+
+// Steam updates, especially DepotDownloader, save the dedicated binary without
+// the execute bit. The next start then exits 126 with "Permission denied".
+function ensureDedicatedExecutables(fsImpl, names) {
+	const files = names || DEDICATED_EXECUTABLES;
+	const changed = [];
+	for (let i = 0; i < files.length; i++) {
+		const file = files[i];
+		try {
+			fsImpl.accessSync(file);
+		} catch (e) {
+			continue;
+		}
+		try {
+			fsImpl.chmodSync(file, 0o755);
+			changed.push(file);
+		} catch (e) {}
+	}
+	return changed;
+}
+
+// terminate() on a socket that is still connecting emits "error". With no
+// listener, Node treats that as an unhandled error and exits 1.
+function closeSocketQuietly(socket) {
+	if (!socket) return;
+	if (typeof socket.on === "function") socket.on("error", function () {});
+	try {
+		if (typeof socket.terminate === "function") socket.terminate();
+		else if (typeof socket.close === "function") socket.close();
+	} catch (e) {}
+}
+
 module.exports = {
+	DEDICATED_EXECUTABLES,
+	ensureDedicatedExecutables,
+	closeSocketQuietly,
 	createGameOutputHandler,
 	createRconCommandTracker,
 	isUnsolicitedRconBroadcast,
