@@ -200,6 +200,8 @@ for (const eggName of eggs) {
 	const oxideOk = bash(guard + "\nBRANCH=new-engine; FRAMEWORK=oxide; reject_unsupported_engine", {});
 	assert.strictEqual(oxideOk.status, 0, oxideOk.stderr);
 
+	assert.match(script, /quiet_download/);
+	assert.match(script, /2>&1 \| quiet_download/);
 	assert.match(script, /BETA_FLAGS="-beta \$\{BRANCH\}"/);
 	assert.match(script, /-branch "\$\{BRANCH\}"/);
 	assert.match(script, /\$\{BETA_FLAGS\}/);
@@ -236,6 +238,25 @@ for (const eggName of eggs) {
 	assert.match(minimalStartup, /-carbon\.rootdir "carbon"/);
 }
 
+const downloadLog = engine.createDownloadLogFilter();
+assert.strictEqual(downloadLog("Validating /home/container/a.fblk"), null);
+assert.strictEqual(downloadLog(" 99.85% /home/container/a.fblk"), "Download progress: 99%");
+assert.strictEqual(downloadLog(" 99.86% /home/container/b.fblk"), null);
+assert.strictEqual(downloadLog("100.00% /home/container/c.fblk"), "Download progress: 100%");
+assert.strictEqual(downloadLog("Total downloaded: 10 bytes"), "Total downloaded: 10 bytes");
+assert.strictEqual(downloadLog("ERROR: disk full"), "ERROR: disk full");
+assert.strictEqual(downloadLog("Update state (0x61) downloading, progress: 12.10 (1 / 2)"), "Steam download: 12%");
+assert.strictEqual(downloadLog("Update state (0x61) downloading, progress: 12.80 (1 / 2)"), null);
+assert.strictEqual(downloadLog("Update state (0x61) downloading, progress: 13.01 (1 / 2)"), "Steam download: 13%");
+const shown = [];
+const split = engine.createLineSplitter((line) => {
+	const out = downloadLog(line);
+	if (out) shown.push(out);
+});
+split.push("Validating /a\n 4.10% /a\r 4.80% /b\nDisconnected from Steam");
+split.end();
+assert.deepStrictEqual(shown.slice(-2), ["Download progress: 4%", "Disconnected from Steam"]);
+
 const dockerfile = fs.readFileSync("./Dockerfile", "utf8");
 assert.match(dockerfile, /COPY engine\.js \/engine\.js/);
 assert.match(dockerfile, /CMD \["node", "\/engine-preload\.js"\]/);
@@ -244,6 +265,9 @@ assert.match(preload, /require\("\/entrypoint\.js"\)/);
 assert.match(preload, /frameworkPath/);
 assert.match(preload, /oxidePath/);
 assert.match(preload, /extensionPath/);
+assert.match(preload, /procPath/);
+assert.match(preload, /createDownloadLogFilter/);
+assert.match(preload, /isDownloadCommand/);
 assert.match(preload, /installOxideZip/);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine.js"]).status, 0);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine-preload.js"]).status, 0);

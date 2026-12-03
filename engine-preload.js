@@ -11,6 +11,8 @@ const engine = require("/engine.js");
 const frameworkPath = "/js/helpers/framework.js";
 const oxidePath = "/js/sections/update_oxide.js";
 const extensionPath = "/js/sections/extension_download.js";
+const procPath = "/js/utils/proc.js";
+const { spawn } = require("child_process");
 
 const originalRequire = Module.prototype.require;
 const upstreamFramework = originalRequire.call(module, frameworkPath);
@@ -57,6 +59,48 @@ const extensionFacade = {
 	}
 };
 
+function isDownloadCommand(cmd) {
+	return /(?:^|\/)(?:DepotDownloader|steamcmd(?:\.sh)?)$/i.test(String(cmd || ""));
+}
+
+function spawnStreaming(cmd, args, opts) {
+	args = args || [];
+	opts = opts || {};
+	if (!isDownloadCommand(cmd)) {
+		return originalRequire.call(module, procPath).spawnStreaming(cmd, args, opts);
+	}
+	return new Promise((resolve, reject) => {
+		let child;
+		try {
+			child = spawn(cmd, args, {
+				stdio: ["ignore", "pipe", "pipe"],
+				shell: false,
+				cwd: opts.cwd,
+				env: opts.env
+			});
+		} catch (err) {
+			reject(err);
+			return;
+		}
+		const filter = engine.createDownloadLogFilter();
+		const write = (line) => {
+			const out = filter(line);
+			if (out) console.log(out);
+		};
+		const stdout = engine.createLineSplitter(write);
+		const stderr = engine.createLineSplitter(write);
+		child.stdout.on("data", (buf) => stdout.push(buf.toString("utf8")));
+		child.stderr.on("data", (buf) => stderr.push(buf.toString("utf8")));
+		child.on("error", reject);
+		child.on("exit", (code, signal) => {
+			stdout.end();
+			stderr.end();
+			if (code === 0) resolve({ code });
+			else reject(new Error(cmd + " exited with code " + code + (signal ? " (signal " + signal + ")" : "")));
+		});
+	});
+}
+
 Module.prototype.require = function(id) {
 	if (typeof id === "string") {
 		try {
@@ -64,6 +108,7 @@ Module.prototype.require = function(id) {
 			if (resolved === frameworkPath) return frameworkFacade;
 			if (resolved === oxidePath) return oxideFacade;
 			if (resolved === extensionPath) return extensionFacade;
+			if (resolved === procPath) return { spawnStreaming };
 		} catch (err) {}
 	}
 	return originalRequire.apply(this, arguments);
