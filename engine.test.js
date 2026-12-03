@@ -85,6 +85,43 @@ const extPlan = engine.ferriteExtensionPlan({
 assert.strictEqual(extPlan.directory, "oxide/.oxide");
 assert.deepStrictEqual(extPlan.files.map((item) => item.file), ["Oxide.Ext.RustEdit.dll", "Oxide.Ext.Chaos.dll"]);
 
+const removedExtensions = [];
+const removed = engine.removeDisabledExtensions({
+	FRAMEWORK: "carbon",
+	CHAOS_EXT: "0",
+	RUSTEDIT_EXT: "1",
+	DISCORD_EXT: "0"
+}, {
+	root: "/home/container",
+	fs: {
+		unlinkSync(file) {
+			removedExtensions.push(file);
+		}
+	}
+});
+assert.strictEqual(removedExtensions.some((file) => file.endsWith("Oxide.Ext.RustEdit.dll")), false);
+assert.deepStrictEqual(removed, [
+	"/home/container/carbon/extensions/Oxide.Ext.Discord.dll",
+	"/home/container/RustDedicated_Data/Managed/Oxide.Ext.Discord.dll",
+	"/home/container/oxide/.oxide/Oxide.Ext.Discord.dll",
+	"/home/container/carbon/extensions/Oxide.Ext.Chaos.dll",
+	"/home/container/RustDedicated_Data/Managed/Oxide.Ext.Chaos.dll",
+	"/home/container/oxide/.oxide/Oxide.Ext.Chaos.dll"
+]);
+assert.deepStrictEqual(removedExtensions, removed);
+const kept = engine.removeDisabledExtensions({
+	FRAMEWORK: "carbon",
+	CHAOS_EXT: "false",
+	RUSTEDIT_EXT: "true",
+	DISCORD_EXT: "False"
+}, {
+	root: "/home/container",
+	fs: { unlinkSync(file) { return file; } }
+});
+assert.strictEqual(kept.some((file) => file.endsWith("Oxide.Ext.RustEdit.dll")), false);
+assert.strictEqual(kept.filter((file) => file.endsWith("Oxide.Ext.Chaos.dll")).length, 3);
+assert.strictEqual(kept.filter((file) => file.endsWith("Oxide.Ext.Discord.dll")).length, 3);
+
 const calls = [];
 const fakeFs = {
 	unlinkSync(file) { calls.push(["unlink", file]); }
@@ -365,6 +402,7 @@ assert.match(preload, /require\("\/entrypoint\.js"\)/);
 assert.match(preload, /frameworkPath/);
 assert.match(preload, /oxidePath/);
 assert.match(preload, /extensionPath/);
+assert.match(preload, /removeDisabledExtensions/);
 assert.match(preload, /procPath/);
 assert.match(preload, /createDownloadConsole/);
 assert.match(preload, /startupPath/);

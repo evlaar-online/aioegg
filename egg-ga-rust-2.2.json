@@ -263,7 +263,7 @@
         },
         {
             "name": "Chaos Code Extension",
-            "description": "Download and use the ChaosCode extension?",
+            "description": "Download and use the Chaos extension. Off removes Oxide.Ext.Chaos.dll on the next start.",
             "env_variable": "CHAOS_EXT",
             "default_value": "0",
             "user_viewable": true,
@@ -273,7 +273,7 @@
         },
         {
             "name": "Discord Extension",
-            "description": "Download and use the Discord Extension?",
+            "description": "Download and use the Discord extension. Off removes Oxide.Ext.Discord.dll on the next start.",
             "env_variable": "DISCORD_EXT",
             "default_value": "0",
             "user_viewable": true,
@@ -283,7 +283,7 @@
         },
         {
             "name": "RustEdit Extension",
-            "description": "Download and install the RustEdit Extension?",
+            "description": "Download and install the RustEdit extension. Off removes Oxide.Ext.RustEdit.dll on the next start.",
             "env_variable": "RUSTEDIT_EXT",
             "default_value": "0",
             "user_viewable": true,

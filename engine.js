@@ -1,5 +1,7 @@
 "use strict";
 
+const path = require("path");
+
 // Unity keeps the current dedicated server and the GitHub/staging Oxide zips.
 // Ferrite is Steam branch new-engine. Its Oxide zip is a different tree:
 // patched assemblies in bin/, and the framework in oxide/.oxide.
@@ -39,6 +41,11 @@ const OXIDE_EXTENSIONS = [
 		file: "Oxide.Ext.Chaos.dll"
 	}
 ];
+
+function extensionEnabled(value) {
+	const flag = lc(value);
+	return flag === "1" || flag === "true" || flag === "yes" || flag === "on";
+}
 
 function lc(value) {
 	return String(value == null ? "" : value).trim().toLowerCase();
@@ -117,10 +124,47 @@ function carbonUpdatePlan(env) {
 	};
 }
 
+const EXTENSION_DIRECTORIES = [
+	"carbon/extensions",
+	"RustDedicated_Data/Managed",
+	"oxide/.oxide"
+];
+
+// The extension switches only control the download. A DLL left from an earlier
+// start is still loaded, so an off switch removes that file from each folder
+// Carbon or Oxide searches.
+function removeDisabledExtensions(env, deps) {
+	const sourceEnv = env || {};
+	const fsImpl = deps && deps.fs;
+	const root = (deps && deps.root) || "/home/container";
+	const removed = [];
+	if (!fsImpl || typeof fsImpl.unlinkSync !== "function") return removed;
+
+	const dirs = EXTENSION_DIRECTORIES.slice();
+	const modding = moddingRootFor(sourceEnv.FRAMEWORK);
+	if (modding) {
+		const extra = modding + "/extensions";
+		if (dirs.indexOf(extra) === -1) dirs.push(extra);
+	}
+
+	for (let i = 0; i < OXIDE_EXTENSIONS.length; i++) {
+		const item = OXIDE_EXTENSIONS[i];
+		if (extensionEnabled(sourceEnv[item.env])) continue;
+		for (let d = 0; d < dirs.length; d++) {
+			const target = path.join(root, dirs[d], item.file);
+			try {
+				fsImpl.unlinkSync(target);
+				removed.push(target);
+			} catch (err) {}
+		}
+	}
+	return removed;
+}
+
 function ferriteExtensionPlan(env) {
 	const sourceEnv = env || {};
 	if (lc(sourceEnv.FRAMEWORK) !== FERRITE_FRAMEWORK) return null;
-	const files = OXIDE_EXTENSIONS.filter((item) => String(sourceEnv[item.env] || "") === "1");
+	const files = OXIDE_EXTENSIONS.filter((item) => extensionEnabled(sourceEnv[item.env]));
 	return { directory: FERRITE_OXIDE_DIR, files };
 }
 
@@ -301,6 +345,7 @@ module.exports = {
 	oxideUpdatePlan,
 	carbonUpdatePlan,
 	ferriteExtensionPlan,
+	removeDisabledExtensions,
 	createFrameworkFacade,
 	installOxideZip,
 	installCarbonArchive,
