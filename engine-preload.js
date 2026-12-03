@@ -79,10 +79,14 @@ const carbonFacade = {
 
 const extensionFacade = {
 	async extensionDownload() {
+		const { Info, Debug, Success } = originalRequire.call(module, "/js/helpers/messages");
+		const removed = engine.removeDisabledExtensions(process.env, { fs });
+		for (let i = 0; i < removed.length; i++) {
+			Info("Removed disabled extension " + removed[i]);
+		}
 		const plan = engine.ferriteExtensionPlan(process.env);
 		if (!plan || plan.files.length === 0) return upstreamExtensions.extensionDownload();
 
-		const { Info, Debug, Success } = originalRequire.call(module, "/js/helpers/messages");
 		const { fetchToFile } = originalRequire.call(module, "/js/utils/http");
 		const destination = path.join("/home/container", plan.directory);
 		Info("Downloading Oxide extensions for Ferrite into " + plan.directory + "...");
