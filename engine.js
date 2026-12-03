@@ -10,6 +10,14 @@ const OXIDE_LINUX = {
 	ferrite: "https://downloads.oxidemod.com/artifacts/Oxide.Rust/ferrite/Oxide.Rust-linux.zip"
 };
 
+// Carbon publishes Ferrite on the moving edge_3.0_build tag. Debug is the full
+// build and Minimal is the smaller one. Unity Carbon stays in update_carbon.js.
+// Ferrite loads HarmonyMods/Carbon.Ferrite.dll itself, with no Doorstop preload.
+const CARBON_FERRITE = {
+	debug: "https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Debug.Ferrite.tar.gz",
+	minimal: "https://github.com/CarbonCommunity/Carbon/releases/download/edge_3.0_build/Carbon.Linux.Minimal.Ferrite.tar.gz"
+};
+
 const FERRITE_BRANCH = "new-engine";
 const FERRITE_FRAMEWORK = "oxide-ferrite";
 const FERRITE_OXIDE_DIR = "oxide/.oxide";
@@ -95,6 +103,20 @@ function oxideUpdatePlan(env) {
 	};
 }
 
+function carbonUpdatePlan(env) {
+	const sourceEnv = env || {};
+	if (String(sourceEnv.FRAMEWORK_UPDATE || "") !== "1") return { action: "upstream" };
+	if (normalizeEngine(sourceEnv.ENGINE) !== "ferrite") return { action: "upstream" };
+	const framework = lc(sourceEnv.FRAMEWORK);
+	if (!framework.startsWith("carbon")) return { action: "upstream" };
+	const minimal = framework.includes("minimal");
+	return {
+		action: "download",
+		url: minimal ? CARBON_FERRITE.minimal : CARBON_FERRITE.debug,
+		label: minimal ? "Carbon Minimal" : "Carbon"
+	};
+}
+
 function ferriteExtensionPlan(env) {
 	const sourceEnv = env || {};
 	if (lc(sourceEnv.FRAMEWORK) !== FERRITE_FRAMEWORK) return null;
@@ -121,8 +143,11 @@ function createFrameworkFacade(upstream) {
 
 			if (process.env.ENGINE === "ferrite") {
 				process.env.RUST_BRANCH = FERRITE_BRANCH;
-				if (upstream.normalizePlatform(process.env.FRAMEWORK) === "oxide") {
+				const platform = upstream.normalizePlatform(process.env.FRAMEWORK);
+				if (platform === "oxide") {
 					process.env.FRAMEWORK = FERRITE_FRAMEWORK;
+				} else if (platform === "carbon") {
+					process.env.FRAMEWORK = minimal ? "carbon-minimal" : "carbon";
 				}
 			} else if (minimal) {
 				const fw = String(process.env.FRAMEWORK || "");
@@ -139,16 +164,10 @@ function createFrameworkFacade(upstream) {
 				return upstream.validateFrameworkVersion();
 			}
 			const platform = upstream.normalizePlatform(process.env.FRAMEWORK);
-			if (platform === "carbon") {
+			if (platform !== "oxide" && platform !== "vanilla" && platform !== "carbon") {
 				return {
 					ok: false,
-					message: "Ferrite (Steam branch new-engine) has no Carbon build. Set Modding Framework to Oxide or Vanilla, or set Game Engine back to Unity."
-				};
-			}
-			if (platform !== "oxide" && platform !== "vanilla") {
-				return {
-					ok: false,
-					message: "Modding Framework '" + (process.env.FRAMEWORK || "") + "' is not supported on Ferrite. Choose Oxide or Vanilla."
+					message: "Modding Framework '" + (process.env.FRAMEWORK || "") + "' is not supported on Ferrite. Choose Oxide, Carbon, or Vanilla."
 				};
 			}
 			return { ok: true };
@@ -260,8 +279,16 @@ async function installOxideZip(url, deps) {
 	if (typeof deps.checkModdingRoot === "function") deps.checkModdingRoot();
 }
 
+async function installCarbonArchive(url, deps) {
+	await deps.fetchToFile(url, "/home/container/carbon.tar.gz");
+	await deps.spawnStreaming("tar", ["-xzf", "carbon.tar.gz"], { cwd: "/home/container" });
+	try { deps.fs.unlinkSync("/home/container/carbon.tar.gz"); } catch (err) {}
+	if (typeof deps.checkModdingRoot === "function") deps.checkModdingRoot();
+}
+
 module.exports = {
 	OXIDE_LINUX,
+	CARBON_FERRITE,
 	FERRITE_BRANCH,
 	FERRITE_FRAMEWORK,
 	FERRITE_OXIDE_DIR,
@@ -272,9 +299,11 @@ module.exports = {
 	oxideLinuxUrl,
 	oxideExtensionDirectory,
 	oxideUpdatePlan,
+	carbonUpdatePlan,
 	ferriteExtensionPlan,
 	createFrameworkFacade,
 	installOxideZip,
+	installCarbonArchive,
 	classifyDownloadLine,
 	createDownloadConsole,
 	DOWNLOAD_REDRAW,

@@ -65,6 +65,16 @@ assert.strictEqual(engine.oxideUpdatePlan({ FRAMEWORK_UPDATE: "1", FRAMEWORK: "o
 const ferritePlan = engine.oxideUpdatePlan({ FRAMEWORK_UPDATE: "1", FRAMEWORK: "oxide-ferrite" });
 assert.strictEqual(ferritePlan.url, engine.OXIDE_LINUX.ferrite);
 
+assert.deepStrictEqual(engine.carbonUpdatePlan({ FRAMEWORK_UPDATE: "0", ENGINE: "ferrite", FRAMEWORK: "carbon" }), { action: "upstream" });
+assert.strictEqual(engine.carbonUpdatePlan({ FRAMEWORK_UPDATE: "1", ENGINE: "unity", FRAMEWORK: "carbon" }).action, "upstream");
+assert.strictEqual(engine.carbonUpdatePlan({ FRAMEWORK_UPDATE: "1", ENGINE: "ferrite", FRAMEWORK: "oxide-ferrite" }).action, "upstream");
+const carbonPlan = engine.carbonUpdatePlan({ FRAMEWORK_UPDATE: "1", ENGINE: "ferrite", FRAMEWORK: "carbon" });
+assert.strictEqual(carbonPlan.url, engine.CARBON_FERRITE.debug);
+assert.strictEqual(carbonPlan.label, "Carbon");
+const minimalPlan = engine.carbonUpdatePlan({ FRAMEWORK_UPDATE: "1", ENGINE: "Ferrite", FRAMEWORK: "carbon-minimal" });
+assert.strictEqual(minimalPlan.url, engine.CARBON_FERRITE.minimal);
+assert.strictEqual(minimalPlan.label, "Carbon Minimal");
+
 assert.strictEqual(engine.ferriteExtensionPlan({ FRAMEWORK: "oxide", RUSTEDIT_EXT: "1" }), null);
 const extPlan = engine.ferriteExtensionPlan({
 	FRAMEWORK: "oxide-ferrite",
@@ -89,6 +99,20 @@ assert.deepStrictEqual(calls, [
 	["fetch", "https://example.test/oxide.zip", "/home/container/umod.zip"],
 	["spawn", "unzip", "-o -q umod.zip"],
 	["unlink", "/home/container/umod.zip"],
+	["root"]
+]);
+
+const carbonCalls = [];
+await engine.installCarbonArchive("https://example.test/carbon.tar.gz", {
+	fetchToFile(url, file) { carbonCalls.push(["fetch", url, file]); },
+	spawnStreaming(cmd, args) { carbonCalls.push(["spawn", cmd, args.join(" ")]); },
+	fs: { unlinkSync(file) { carbonCalls.push(["unlink", file]); } },
+	checkModdingRoot() { carbonCalls.push(["root"]); }
+});
+assert.deepStrictEqual(carbonCalls, [
+	["fetch", "https://example.test/carbon.tar.gz", "/home/container/carbon.tar.gz"],
+	["spawn", "tar", "-xzf carbon.tar.gz"],
+	["unlink", "/home/container/carbon.tar.gz"],
 	["root"]
 ]);
 
@@ -150,11 +174,17 @@ assert.strictEqual(facade.validateFrameworkVersion().ok, true);
 process.env.FRAMEWORK = "Carbon-Minimal";
 process.env.VERSION = "public";
 facade.applyFrameworkEnv();
-assert.strictEqual(process.env.FRAMEWORK, "carbon");
+assert.strictEqual(process.env.FRAMEWORK, "carbon-minimal");
 assert.strictEqual(process.env.MODDING_ROOT, "carbon");
-const rejected = facade.validateFrameworkVersion();
-assert.strictEqual(rejected.ok, false);
-assert.match(rejected.message, /no Carbon build/);
+assert.strictEqual(process.env.RUST_BRANCH, "new-engine");
+assert.strictEqual(facade.validateFrameworkVersion().ok, true);
+
+process.env.FRAMEWORK = "carbon";
+process.env.VERSION = "staging";
+facade.applyFrameworkEnv();
+assert.strictEqual(process.env.FRAMEWORK, "carbon");
+assert.strictEqual(process.env.RUST_BRANCH, "new-engine");
+assert.strictEqual(facade.validateFrameworkVersion().ok, true);
 
 process.env.ENGINE = "Unity";
 process.env.FRAMEWORK = "OXIDE";
@@ -194,8 +224,7 @@ for (const eggName of eggs) {
 	}
 
 	const carbon = bash(guard + "\nBRANCH=new-engine; FRAMEWORK=Carbon-Minimal; reject_unsupported_engine", {});
-	assert.notStrictEqual(carbon.status, 0);
-	assert.match(carbon.stdout, /no Carbon build/);
+	assert.strictEqual(carbon.status, 0, carbon.stderr + carbon.stdout);
 	const oxideOk = bash(guard + "\nBRANCH=new-engine; FRAMEWORK=oxide; reject_unsupported_engine", {});
 	assert.strictEqual(oxideOk.status, 0, oxideOk.stderr);
 
@@ -236,6 +265,11 @@ for (const eggName of eggs) {
 	assertChoiceRule(frameworkVar.rules, ["vanilla", "oxide", "carbon", "carbon-minimal"]);
 	assert.ok(frameworkVar.rules.split("|").pop().split(",").includes(frameworkVar.default_value));
 	assert.match(frameworkVar.description, /oxide folder/);
+	assert.match(frameworkVar.description, /Ferrite Debug or Minimal/);
+	assert.doesNotMatch(frameworkVar.description, /no Ferrite build/);
+	assert.doesNotMatch(engineVar.description, /not available on Ferrite/);
+	assert.match(script, /Carbon\.Linux\.Debug\.Ferrite\.tar\.gz/);
+	assert.match(script, /Carbon\.Linux\.Minimal\.Ferrite\.tar\.gz/);
 	assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 	const version = egg.variables.find((variable) => variable.env_variable === "VERSION");
 	assertChoiceRule(version.rules, ["public", "release", "staging", "aux01-staging", "aux02"]);
@@ -341,6 +375,9 @@ assert.match(expandStartup(engine.startupForExpansion(guarded), { FRAMEWORK: "ox
 assert.match(preload, /downloadConsole\.tick/);
 assert.match(preload, /isDownloadCommand/);
 assert.match(preload, /installOxideZip/);
+assert.match(preload, /carbonPath/);
+assert.match(preload, /installCarbonArchive/);
+assert.doesNotMatch(preload, /libdoorstop/);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine.js"]).status, 0);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine-preload.js"]).status, 0);
 assert.strictEqual(spawnSync(process.execPath, ["--check", path.resolve("wrapper.js")]).status, 0);
