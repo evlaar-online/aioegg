@@ -2,7 +2,7 @@
 "use strict";
 
 // The base image owns startup. This preload keeps that code and only redirects
-// the branch and Oxide download when Game Engine is Ferrite.
+// the branch, Oxide download, and Carbon download when Game Engine is Ferrite.
 const Module = require("module");
 const fs = require("fs");
 const path = require("path");
@@ -10,6 +10,7 @@ const engine = require("/engine.js");
 
 const frameworkPath = "/js/helpers/framework.js";
 const oxidePath = "/js/sections/update_oxide.js";
+const carbonPath = "/js/sections/update_carbon.js";
 const extensionPath = "/js/sections/extension_download.js";
 const procPath = "/js/utils/proc.js";
 const startupPath = "/js/sections/replace_startup_variables.js";
@@ -18,6 +19,7 @@ const { spawn } = require("child_process");
 const originalRequire = Module.prototype.require;
 const upstreamFramework = originalRequire.call(module, frameworkPath);
 const upstreamOxide = originalRequire.call(module, oxidePath);
+const upstreamCarbon = originalRequire.call(module, carbonPath);
 const upstreamExtensions = originalRequire.call(module, extensionPath);
 const frameworkFacade = engine.createFrameworkFacade(upstreamFramework);
 const upstreamStartup = originalRequire.call(module, startupPath);
@@ -51,6 +53,27 @@ const oxideFacade = {
 			checkModdingRoot: Check_Modding_Root_Folder
 		});
 		Info("Done updating Oxide for Ferrite. Assemblies load from oxide/.oxide.");
+	}
+};
+
+const carbonFacade = {
+	async updateCarbon(modifiedStartup) {
+		const plan = engine.carbonUpdatePlan(process.env);
+		if (plan.action !== "download") return upstreamCarbon.updateCarbon(modifiedStartup);
+
+		const { Info } = originalRequire.call(module, "/js/helpers/messages");
+		const { Check_Modding_Root_Folder } = originalRequire.call(module, "/js/helpers/modding_root_update");
+		const { fetchToFile } = originalRequire.call(module, "/js/utils/http");
+		const { spawnStreaming } = originalRequire.call(module, "/js/utils/proc");
+		Info("Updating " + plan.label + " for Ferrite (new-engine)...");
+		await engine.installCarbonArchive(plan.url, {
+			fetchToFile,
+			spawnStreaming,
+			fs,
+			checkModdingRoot: Check_Modding_Root_Folder
+		});
+		Info("Done updating " + plan.label + " for Ferrite. HarmonyMods/Carbon.Ferrite.dll loads the carbon folder.");
+		return modifiedStartup;
 	}
 };
 
@@ -126,6 +149,7 @@ Module.prototype.require = function(id) {
 			const resolved = Module._resolveFilename(id, this, false);
 			if (resolved === frameworkPath) return frameworkFacade;
 			if (resolved === oxidePath) return oxideFacade;
+			if (resolved === carbonPath) return carbonFacade;
 			if (resolved === extensionPath) return extensionFacade;
 			if (resolved === procPath) return { spawnStreaming };
 			if (resolved === startupPath) return startupFacade;
