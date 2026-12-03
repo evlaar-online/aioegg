@@ -156,29 +156,68 @@ function createFrameworkFacade(upstream) {
 	};
 }
 
-// DepotDownloader prints one "Validating" line and one percent line per file.
-// SteamCMD already collapses that to a progress reading. Keep one line per
-// whole percent and pass errors and summaries through.
-function createDownloadLogFilter() {
-	let lastKey = "";
-	return function filterDownloadLine(line) {
-		const text = String(line == null ? "" : line).replace(/\r/g, "").trim();
-		if (!text) return null;
-		if (/^Validating\s+\//.test(text)) return null;
-		const filePercent = text.match(/^(\d+(?:\.\d+)?)%\s+\//);
-		if (filePercent) return emitPercent("Download progress", filePercent[1]);
-		const steamPercent = text.match(/^Update state\b.*\bprogress:\s*(\d+(?:\.\d+)?)(?:\s|\(|$)/i);
-		if (steamPercent) return emitPercent("Steam download", steamPercent[1]);
-		return text;
-	};
+// Wings only forwards a console line after a newline, and the panel prints each
+// line with xterm writeln. A carriage-return spinner never reaches the screen.
+// The next progress line moves the cursor up and erases the previous one, so
+// the percent stays on a single row. Startup output is left alone.
+const DOWNLOAD_SPIN = ["_", "\\", "|", "/"];
+const DOWNLOAD_REDRAW = "\u001b[1A\u001b[2K";
 
-	function emitPercent(label, raw) {
-		const whole = Math.max(0, Math.min(100, Math.floor(Number(raw))));
-		const key = label + ":" + whole;
-		if (key === lastKey) return null;
-		lastKey = key;
-		return label + ": " + whole + "%";
+function wholeDownloadPercent(raw) {
+	const whole = Math.floor(Number(raw));
+	if (!Number.isFinite(whole)) return 0;
+	return Math.max(0, Math.min(100, whole));
+}
+
+function classifyDownloadLine(line) {
+	const text = String(line == null ? "" : line).replace(/\r/g, "").trim();
+	if (!text) return null;
+	if (/^Validating\s+\//.test(text)) return null;
+	const filePercent = text.match(/^(\d+(?:\.\d+)?)%\s+\//);
+	if (filePercent) return { kind: "progress", label: "Download", percent: wholeDownloadPercent(filePercent[1]) };
+	const steamPercent = text.match(/^Update state\b.*\bprogress:\s*(\d+(?:\.\d+)?)(?:\s|\(|$)/i);
+	if (steamPercent) return { kind: "progress", label: "Steam", percent: wholeDownloadPercent(steamPercent[1]) };
+	return { kind: "line", text };
+}
+
+function createDownloadConsole(write) {
+	let active = false;
+	let label = "";
+	let percent = -1;
+	let frame = 0;
+
+	function paint(replace) {
+		const spin = DOWNLOAD_SPIN[frame];
+		frame = (frame + 1) % DOWNLOAD_SPIN.length;
+		const text = spin + " " + label + " " + percent + "%";
+		write(replace ? DOWNLOAD_REDRAW + text : text);
 	}
+
+	return {
+		push(raw) {
+			const item = classifyDownloadLine(raw);
+			if (!item) return;
+			if (item.kind === "line") {
+				active = false;
+				write(item.text);
+				return;
+			}
+			const replace = active && label === item.label;
+			const changed = !replace || percent !== item.percent;
+			label = item.label;
+			percent = item.percent;
+			if (!active || changed) {
+				paint(replace);
+				active = true;
+			}
+		},
+		tick() {
+			if (active) paint(true);
+		},
+		end() {
+			active = false;
+		}
+	};
 }
 
 function createLineSplitter(onLine) {
@@ -225,6 +264,8 @@ module.exports = {
 	ferriteExtensionPlan,
 	createFrameworkFacade,
 	installOxideZip,
-	createDownloadLogFilter,
+	classifyDownloadLine,
+	createDownloadConsole,
+	DOWNLOAD_REDRAW,
 	createLineSplitter
 };

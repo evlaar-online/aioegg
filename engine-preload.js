@@ -82,22 +82,27 @@ function spawnStreaming(cmd, args, opts) {
 			reject(err);
 			return;
 		}
-		const filter = engine.createDownloadLogFilter();
-		const write = (line) => {
-			const out = filter(line);
-			if (out) console.log(out);
-		};
-		const stdout = engine.createLineSplitter(write);
-		const stderr = engine.createLineSplitter(write);
-		child.stdout.on("data", (buf) => stdout.push(buf.toString("utf8")));
-		child.stderr.on("data", (buf) => stderr.push(buf.toString("utf8")));
-		child.on("error", reject);
-		child.on("exit", (code, signal) => {
+		const downloadConsole = engine.createDownloadConsole((text) => console.log(text));
+		const spin = setInterval(() => downloadConsole.tick(), 200);
+		if (typeof spin.unref === "function") spin.unref();
+		const stdout = engine.createLineSplitter((line) => downloadConsole.push(line));
+		const stderr = engine.createLineSplitter((line) => downloadConsole.push(line));
+		let settled = false;
+		const finish = (err, code, signal) => {
+			if (settled) return;
+			settled = true;
+			clearInterval(spin);
 			stdout.end();
 			stderr.end();
-			if (code === 0) resolve({ code });
+			downloadConsole.end();
+			if (err) reject(err);
+			else if (code === 0) resolve({ code });
 			else reject(new Error(cmd + " exited with code " + code + (signal ? " (signal " + signal + ")" : "")));
-		});
+		};
+		child.stdout.on("data", (buf) => stdout.push(buf.toString("utf8")));
+		child.stderr.on("data", (buf) => stderr.push(buf.toString("utf8")));
+		child.on("error", (err) => finish(err));
+		child.on("exit", (code, signal) => finish(null, code, signal));
 	});
 }
 
