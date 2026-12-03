@@ -17,6 +17,8 @@ const {
 	retargetUnityLogfile,
 	stampLogLines,
 	ensureDedicatedExecutables,
+	carbonRestartRequested,
+	carbonRelaunchDecision,
 	closeSocketQuietly,
 	DEDICATED_EXECUTABLES
 } = require("./wrapper-helpers");
@@ -280,6 +282,15 @@ assert.deepStrictEqual(ensureDedicatedExecutables({
 }, ["RustDedicated", "runds.sh"]), ["runds.sh"]);
 assert.deepStrictEqual(DEDICATED_EXECUTABLES, ["RustDedicated", "runds.sh", "bin/linux-x64/RustDedicated"]);
 
+const carbonQuit = "[e] Quitting so the server starts again with Carbon (-carbon.noquit to carry on without it).";
+assert.strictEqual(carbonRestartRequested(carbonQuit), true);
+assert.strictEqual(carbonRestartRequested("Server startup complete"), false);
+assert.strictEqual(carbonRelaunchDecision({ requested: true, relaunches: 0, code: 0, signal: null }), true);
+assert.strictEqual(carbonRelaunchDecision({ requested: true, relaunches: 1, code: 0, signal: null }), false);
+assert.strictEqual(carbonRelaunchDecision({ requested: true, relaunches: 0, code: 1, signal: null }), false);
+assert.strictEqual(carbonRelaunchDecision({ requested: true, relaunches: 0, code: 0, signal: "SIGTERM" }), false);
+assert.strictEqual(carbonRelaunchDecision({ requested: false, relaunches: 0, code: 0, signal: null }), false);
+
 const socket = {
 	on(name, fn) {
 		this.listeners = this.listeners || {};
@@ -385,7 +396,7 @@ assert.match(wrapper, /const writePanel = \(text\) => emitShared\("stdout", text
 assert.match(wrapper, /const writeStderr = \(text\) => emitShared\("stderr", text\);/);
 assert.match(wrapper, /const writeRcon = \(text\) => emitShared\("rcon", text\);/);
 assert.match(wrapper, /write: writeRcon/);
-assert.match(wrapper, /createGameOutputHandler\(writeStderr,/);
+assert.match(wrapper, /createGameOutputHandler\(\(line\) => \{\n\t\tobserveGameLine\(line\);\n\t\twriteStderr\(line\);/);
 assert.match(wrapper, /console\.log\(block\);/);
 assert.match(wrapper, /retargetUnityLogfile\(startupCmd\)/);
 assert.match(wrapper, /followUnityLog\(unityLogPath\)/);

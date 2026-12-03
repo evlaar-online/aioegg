@@ -351,6 +351,22 @@ function ensureDedicatedExecutables(fsImpl, names) {
 	return changed;
 }
 
+const CARBON_RESTART_MARK = "Quitting so the server starts again with Carbon";
+
+// Ferrite Carbon writes patched assemblies, then exits so the next process
+// loads them. A clean exit after that line is the restart it asked for.
+function carbonRestartRequested(line) {
+	return String(line == null ? "" : line).includes(CARBON_RESTART_MARK);
+}
+
+function carbonRelaunchDecision(state) {
+	const source = state || {};
+	if (source.signal) return false;
+	if (source.code !== 0) return false;
+	if (!source.requested) return false;
+	return (source.relaunches || 0) < 1;
+}
+
 // terminate() on a socket that is still connecting emits "error". With no
 // listener, Node treats that as an unhandled error and exits 1.
 function closeSocketQuietly(socket) {
@@ -365,6 +381,8 @@ function closeSocketQuietly(socket) {
 module.exports = {
 	DEDICATED_EXECUTABLES,
 	ensureDedicatedExecutables,
+	carbonRestartRequested,
+	carbonRelaunchDecision,
 	closeSocketQuietly,
 	createGameOutputHandler,
 	createRconCommandTracker,
