@@ -393,11 +393,11 @@ assert.match(wrapper, /ensureDedicatedExecutables\(fs\)/);
 assert.match(wrapper, /closeSocketQuietly\(socket\)/);
 assert.match(wrapper, /if \(!line \|\| hasLogTimestamp\(line\)\) continue;/);
 
-const egg = JSON.parse(fs.readFileSync("./egg-rust--all-in-one4-0.json", "utf8"));
-assert.strictEqual(egg.name, "GA Rust 2.1");
+const egg = JSON.parse(fs.readFileSync("./egg-ga-rust-2.2.json", "utf8"));
+assert.strictEqual(egg.name, "GA Rust 2.2");
 assert.strictEqual(
 	egg.meta.update_url,
-	"https://raw.githubusercontent.com/evlaar-online/aioegg/master/egg-rust--all-in-one4-0.json"
+	"https://raw.githubusercontent.com/evlaar-online/aioegg/master/egg-ga-rust-2.2.json"
 );
 assert.deepStrictEqual(Object.keys(egg.docker_images), [
 	"ghcr.io/evlaar-online/aioegg:production",
