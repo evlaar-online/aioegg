@@ -174,10 +174,9 @@ assert.deepStrictEqual(facade.validateFrameworkVersion(), { ok: false, message: 
 restoreEnv();
 
 function expandStartup(startup, env) {
-	const command = startup.replace(/^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated 2>\/dev\/null \|\| true \); /, "");
 	const result = bash('eval echo "$STARTUP" | sed -e \'s/{{/${/g\' -e \'s/}}/}/g\'', {
 		...env,
-		STARTUP: command
+		STARTUP: startup
 	});
 	assert.strictEqual(result.status, 0, result.stderr);
 	return result.stdout.trim();
@@ -243,7 +242,8 @@ for (const eggName of eggs) {
 	assert.match(version.description, /Ignored when Game Engine is Ferrite/);
 
 	const startup = egg.startup;
-	assert.match(startup, /^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated/);
+	assert.match(startup, /^\.\/RustDedicated /);
+	assert.doesNotMatch(startup, /^\( chmod /);
 	assert.doesNotMatch(startup, /MODDING_ROOT/);
 	assert.match(startup, /tr '\[:upper:\]' '\[:lower:\]'/);
 	const ferriteStartup = expandStartup(startup, { FRAMEWORK: "OXIDE" });
@@ -330,6 +330,11 @@ assert.match(preload, /oxidePath/);
 assert.match(preload, /extensionPath/);
 assert.match(preload, /procPath/);
 assert.match(preload, /createDownloadConsole/);
+assert.match(preload, /startupPath/);
+assert.match(preload, /startupForExpansion/);
+const guarded = "( chmod 755 RustDedicated bin/linux-x64/RustDedicated 2>/dev/null || true ); ./RustDedicated -batchmode";
+assert.strictEqual(engine.startupForExpansion(guarded), "./RustDedicated -batchmode");
+assert.match(expandStartup(engine.startupForExpansion(guarded), { FRAMEWORK: "oxide" }), /^\.\/RustDedicated /);
 assert.match(preload, /downloadConsole\.tick/);
 assert.match(preload, /isDownloadCommand/);
 assert.match(preload, /installOxideZip/);
