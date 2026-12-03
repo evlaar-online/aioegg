@@ -76,6 +76,14 @@ function oxideExtensionDirectory(framework) {
 	return "";
 }
 
+// Oxide always uses the oxide folder. Carbon always uses the carbon folder.
+function moddingRootFor(framework) {
+	const name = lc(framework);
+	if (name.startsWith("oxide")) return "oxide";
+	if (name.startsWith("carbon")) return "carbon";
+	return "";
+}
+
 function oxideUpdatePlan(env) {
 	const sourceEnv = env || {};
 	if (String(sourceEnv.FRAMEWORK_UPDATE || "") !== "1") return { action: "upstream" };
@@ -102,12 +110,29 @@ function createFrameworkFacade(upstream) {
 			return upstream.getServerBranch();
 		},
 		applyFrameworkEnv() {
+			const original = lc(process.env.FRAMEWORK);
+			const minimal = original.startsWith("carbon") && original.includes("minimal");
+			process.env.ENGINE = normalizeEngine(process.env.ENGINE);
+			if (original.startsWith("oxide")) process.env.FRAMEWORK = "oxide";
+			else if (original === "vanilla") process.env.FRAMEWORK = "vanilla";
+			else if (original.startsWith("carbon")) process.env.FRAMEWORK = "carbon";
+
 			upstream.applyFrameworkEnv();
-			if (normalizeEngine(process.env.ENGINE) !== "ferrite") return;
-			process.env.RUST_BRANCH = FERRITE_BRANCH;
-			if (upstream.normalizePlatform(process.env.FRAMEWORK) === "oxide") {
-				process.env.FRAMEWORK = FERRITE_FRAMEWORK;
+
+			if (process.env.ENGINE === "ferrite") {
+				process.env.RUST_BRANCH = FERRITE_BRANCH;
+				if (upstream.normalizePlatform(process.env.FRAMEWORK) === "oxide") {
+					process.env.FRAMEWORK = FERRITE_FRAMEWORK;
+				}
+			} else if (minimal) {
+				const fw = String(process.env.FRAMEWORK || "");
+				if (fw.startsWith("carbon") && !fw.includes("minimal")) {
+					process.env.FRAMEWORK = fw === "carbon" ? "carbon-minimal" : fw + "-minimal";
+				}
 			}
+
+			const root = moddingRootFor(process.env.FRAMEWORK);
+			if (root) process.env.MODDING_ROOT = root;
 		},
 		validateFrameworkVersion() {
 			if (normalizeEngine(process.env.ENGINE) !== "ferrite") {
@@ -145,6 +170,7 @@ module.exports = {
 	FERRITE_OXIDE_DIR,
 	OXIDE_EXTENSIONS,
 	normalizeEngine,
+	moddingRootFor,
 	resolveServerBranch,
 	oxideLinuxUrl,
 	oxideExtensionDirectory,

@@ -19,7 +19,7 @@
         "ghcr.io/sturdystubs/aioegg:beta": "ghcr.io/sturdystubs/aioegg:beta"
     },
     "file_denylist": [],
-    "startup": "./RustDedicated -batchmode -nographics $( case \"${FRAMEWORK}\" in oxide*) printf %s \"+oxide.directory \\\"{{MODDING_ROOT}}\\\"\" ;; vanilla) ;; *) printf %s \"-carbon.rootdir \\\"{{MODDING_ROOT}}\\\"\" ;; esac ) +server.port {{SERVER_PORT}} +server.queryport {{QUERY_PORT}} +server.identity \"{{SERVER_IDENTITY}}\" +server.gamemode \"{{GAMEMODE}}\" +rcon.port {{RCON_PORT}} +rcon.ip 0.0.0.0 +rcon.web true +server.hostname \\\"{{HOSTNAME}}\\\" +server.description \\\"{{DESCRIPTION}}\\\" +server.url \"{{SERVER_URL}}\" +server.headerimage \"{{SERVER_IMG}}\" +server.logoimage \"{{SERVER_LOGO}}\" +server.maxplayers {{MAX_PLAYERS}} +rcon.password \"{{RCON_PASS}}\" +server.saveinterval {{SAVEINTERVAL}} +app.port {{APP_PORT}} $( [ -z \"${MAP_URL}\" ] && printf %s \"+server.worldsize \\\"{{WORLD_SIZE}}\\\" +server.seed \\\"{{WORLD_SEED}}\\\"\" || printf %s \"+server.levelurl \\\"${MAP_URL}\\\"\" ) $( [ -n \"{{APP_PUBLIC_IP}}\" ] && printf %s \"+app.publicip \\\"{{APP_PUBLIC_IP}}\\\"\" ) $( [ -n \"{{SERVER_TAGS}}\" ] && printf %s \"+server.tags \\\"{{SERVER_TAGS}}\\\"\" ) -logfile - {{ADDITIONAL_ARGS}}",
+    "startup": "./RustDedicated -batchmode -nographics $( fw=$(printf '%s' \"${FRAMEWORK}\" | tr '[:upper:]' '[:lower:]'); case \"$fw\" in oxide*) printf %s \"+oxide.directory \\\"oxide\\\"\" ;; vanilla) ;; *) printf %s \"-carbon.rootdir \\\"carbon\\\"\" ;; esac ) +server.port {{SERVER_PORT}} +server.queryport {{QUERY_PORT}} +server.identity \"{{SERVER_IDENTITY}}\" +server.gamemode \"{{GAMEMODE}}\" +rcon.port {{RCON_PORT}} +rcon.ip 0.0.0.0 +rcon.web true +server.hostname \\\"{{HOSTNAME}}\\\" +server.description \\\"{{DESCRIPTION}}\\\" +server.url \"{{SERVER_URL}}\" +server.headerimage \"{{SERVER_IMG}}\" +server.logoimage \"{{SERVER_LOGO}}\" +server.maxplayers {{MAX_PLAYERS}} +rcon.password \"{{RCON_PASS}}\" +server.saveinterval {{SAVEINTERVAL}} +app.port {{APP_PORT}} $( [ -z \"${MAP_URL}\" ] && printf %s \"+server.worldsize \\\"{{WORLD_SIZE}}\\\" +server.seed \\\"{{WORLD_SEED}}\\\"\" || printf %s \"+server.levelurl \\\"${MAP_URL}\\\"\" ) $( [ -n \"{{APP_PUBLIC_IP}}\" ] && printf %s \"+app.publicip \\\"{{APP_PUBLIC_IP}}\\\"\" ) $( [ -n \"{{SERVER_TAGS}}\" ] && printf %s \"+server.tags \\\"{{SERVER_TAGS}}\\\"\" ) -logfile - {{ADDITIONAL_ARGS}}",
     "config": {
         "files": "{}",
         "startup": "{\r\n    \"done\": \"Server startup complete\"\r\n}",
@@ -196,32 +196,32 @@
         },
         {
             "name": "Modding Framework",
-            "description": "The modding framework to be used: carbon, oxide, vanilla.\r\nDefaults to \"vanilla\" for a non-modded server installation. Oxide uses the Unity release build, the Unity staging build, or the Ferrite build, matching Game Engine and Version.",
+            "description": "Oxide, Carbon, Carbon-Minimal, or Vanilla. Upper or lower case is accepted. Oxide always uses the oxide folder and Carbon always uses the carbon folder. Unity installs the normal Oxide or Carbon build. Ferrite installs the Ferrite Oxide build. Carbon has no Ferrite build.",
             "env_variable": "FRAMEWORK",
             "default_value": "carbon",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:Vanilla,Oxide,Carbon,Carbon-Minimal",
+            "rules": "required|regex:/^(vanilla|oxide|carbon|carbon-minimal)$/i",
             "field_type": "text"
         },
         {
             "name": "Game Engine",
-            "description": "Unity is the current dedicated server. Ferrite uses Steam branch new-engine. Oxide then installs the matching build: Unity release, Unity staging, or the Ferrite build, which loads from oxide/.oxide. Carbon is Unity only. Version is ignored for Ferrite. Leave Auto Update on when switching engines. Use an evlaar-online aioegg image.",
+            "description": "Unity or Ferrite. Upper or lower case is accepted. Unity uses the normal Oxide and Carbon builds and the Version branch. Ferrite uses Steam branch new-engine and the Ferrite Oxide build. Carbon is not available on Ferrite.",
             "env_variable": "ENGINE",
             "default_value": "unity",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:unity,Unity,ferrite,Ferrite",
+            "rules": "required|regex:/^(unity|ferrite)$/i",
             "field_type": "text"
         },
         {
             "name": "Version",
-            "description": "Choose which beta version to use for your server. Public is the current version of Rust and should be used for live servers unless you're running a staging server of some sort. Ignored when Game Engine is Ferrite.",
+            "description": "Choose which beta version to use for your server. Public is the current version of Rust and should be used for live servers unless you're running a staging server of some sort. Ignored when Game Engine is Ferrite. Upper or lower case is accepted.",
             "env_variable": "VERSION",
             "default_value": "public",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:public,release,staging,aux01-staging,aux02",
+            "rules": "required|regex:/^(public|release|staging|aux01-staging|aux02)$/i",
             "field_type": "text"
         },
         {
@@ -232,16 +232,6 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|in:SteamCMD,DepotDownloader",
-            "field_type": "text"
-        },
-        {
-            "name": "Modding Root Directory",
-            "description": "The root directory of your modding framework - If using carbon, this should be set to carbon. If using oxide, this should've set to oxide.",
-            "env_variable": "MODDING_ROOT",
-            "default_value": "carbon",
-            "user_viewable": true,
-            "user_editable": true,
-            "rules": "nullable|string",
             "field_type": "text"
         },
         {

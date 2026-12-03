@@ -367,7 +367,9 @@ assert.strictEqual(
 assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg:production"]);
 assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg-staging:staging"]);
 assert.ok(egg.docker_images["ghcr.io/sturdystubs/aioegg:production"]);
-assert.match(egg.startup, /case "\$\{FRAMEWORK\}" in oxide\*/);
+assert.match(egg.startup, /tr '\[:upper:\]' '\[:lower:\]'/);
+assert.doesNotMatch(egg.startup, /MODDING_ROOT/);
+assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 assert.match(egg.startup, /-logfile - /);
 const gameEngine = egg.variables.find((variable) => variable.env_variable === "ENGINE");
 assert.strictEqual(gameEngine.default_value, "unity");

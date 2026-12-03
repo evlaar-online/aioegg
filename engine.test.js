@@ -101,7 +101,9 @@ function fakeUpstream() {
 			if (version) {
 				if (framework.startsWith("oxide")) {
 					process.env.FRAMEWORK = version === "staging" ? "oxide-staging" : "oxide";
-				} else if (framework.startsWith("carbon")) process.env.FRAMEWORK = "carbon";
+				} else if (framework.startsWith("carbon")) {
+					process.env.FRAMEWORK = version === "staging" ? "carbon-staging" : "carbon";
+				}
 				else process.env.FRAMEWORK = "vanilla";
 			}
 			process.env.RUST_BRANCH = "public";
@@ -116,7 +118,8 @@ const saved = {
 	ENGINE: process.env.ENGINE,
 	FRAMEWORK: process.env.FRAMEWORK,
 	VERSION: process.env.VERSION,
-	RUST_BRANCH: process.env.RUST_BRANCH
+	RUST_BRANCH: process.env.RUST_BRANCH,
+	MODDING_ROOT: process.env.MODDING_ROOT
 };
 function restoreEnv() {
 	for (const key of Object.keys(saved)) {
@@ -130,7 +133,9 @@ process.env.ENGINE = "ferrite";
 process.env.FRAMEWORK = "Oxide";
 process.env.VERSION = "staging";
 facade.applyFrameworkEnv();
+assert.strictEqual(process.env.ENGINE, "ferrite");
 assert.strictEqual(process.env.FRAMEWORK, "oxide-ferrite");
+assert.strictEqual(process.env.MODDING_ROOT, "oxide");
 assert.strictEqual(process.env.RUST_BRANCH, "new-engine");
 assert.strictEqual(facade.getServerBranch(), "new-engine");
 assert.strictEqual(facade.validateFrameworkVersion().ok, true);
@@ -139,14 +144,25 @@ process.env.FRAMEWORK = "Carbon-Minimal";
 process.env.VERSION = "public";
 facade.applyFrameworkEnv();
 assert.strictEqual(process.env.FRAMEWORK, "carbon");
+assert.strictEqual(process.env.MODDING_ROOT, "carbon");
 const rejected = facade.validateFrameworkVersion();
 assert.strictEqual(rejected.ok, false);
 assert.match(rejected.message, /no Carbon build/);
 
-process.env.ENGINE = "unity";
-process.env.FRAMEWORK = "oxide";
+process.env.ENGINE = "Unity";
+process.env.FRAMEWORK = "OXIDE";
 process.env.VERSION = "public";
+facade.applyFrameworkEnv();
+assert.strictEqual(process.env.ENGINE, "unity");
+assert.strictEqual(process.env.FRAMEWORK, "oxide");
+assert.strictEqual(process.env.MODDING_ROOT, "oxide");
 assert.strictEqual(facade.getServerBranch(), "public");
+
+process.env.FRAMEWORK = "Carbon-Minimal";
+process.env.VERSION = "Staging";
+facade.applyFrameworkEnv();
+assert.strictEqual(process.env.FRAMEWORK, "carbon-staging-minimal");
+assert.strictEqual(process.env.MODDING_ROOT, "carbon");
 assert.deepStrictEqual(facade.validateFrameworkVersion(), { ok: false, message: "upstream rejected" });
 restoreEnv();
 
@@ -184,22 +200,31 @@ for (const eggName of eggs) {
 	assert.ok(engineVar, eggName);
 	assert.strictEqual(engineVar.default_value, "unity");
 	assert.match(engineVar.rules, /ferrite/);
+	assert.match(engineVar.rules, /\/i$/);
 	assert.match(engineVar.description, /new-engine/);
 	assert.match(engineVar.description, /Oxide/);
+	const frameworkVar = egg.variables.find((variable) => variable.env_variable === "FRAMEWORK");
+	assert.match(frameworkVar.rules, /\/i$/);
+	assert.match(frameworkVar.description, /oxide folder/);
+	assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 	const version = egg.variables.find((variable) => variable.env_variable === "VERSION");
+	assert.match(version.rules, /\/i$/);
 	assert.match(version.description, /Ignored when Game Engine is Ferrite/);
 
 	const startup = egg.startup;
-	assert.match(startup, /case "\$\{FRAMEWORK\}" in oxide\*/);
-	const ferriteStartup = expandStartup(startup, { FRAMEWORK: "oxide-ferrite" });
-	assert.match(ferriteStartup, /\+oxide\.directory/);
+	assert.doesNotMatch(startup, /MODDING_ROOT/);
+	assert.match(startup, /tr '\[:upper:\]' '\[:lower:\]'/);
+	const ferriteStartup = expandStartup(startup, { FRAMEWORK: "OXIDE" });
+	assert.match(ferriteStartup, /\+oxide\.directory "oxide"/);
 	assert.doesNotMatch(ferriteStartup, /-carbon\.rootdir/);
 	const stagingStartup = expandStartup(startup, { FRAMEWORK: "oxide-staging" });
-	assert.match(stagingStartup, /\+oxide\.directory/);
-	const vanillaStartup = expandStartup(startup, { FRAMEWORK: "vanilla" });
+	assert.match(stagingStartup, /\+oxide\.directory "oxide"/);
+	const vanillaStartup = expandStartup(startup, { FRAMEWORK: "Vanilla" });
 	assert.doesNotMatch(vanillaStartup, /\+oxide\.directory| -carbon\.rootdir/);
-	const carbonStartup = expandStartup(startup, { FRAMEWORK: "carbon-minimal" });
-	assert.match(carbonStartup, /-carbon\.rootdir/);
+	const carbonStartup = expandStartup(startup, { FRAMEWORK: "CARBON" });
+	assert.match(carbonStartup, /-carbon\.rootdir "carbon"/);
+	const minimalStartup = expandStartup(startup, { FRAMEWORK: "carbon-minimal" });
+	assert.match(minimalStartup, /-carbon\.rootdir "carbon"/);
 }
 
 const dockerfile = fs.readFileSync("./Dockerfile", "utf8");
