@@ -11,6 +11,8 @@ const engine = require("/engine.js");
 const frameworkPath = "/js/helpers/framework.js";
 const oxidePath = "/js/sections/update_oxide.js";
 const extensionPath = "/js/sections/extension_download.js";
+const procPath = "/js/utils/proc.js";
+const { spawn } = require("child_process");
 
 const originalRequire = Module.prototype.require;
 const upstreamFramework = originalRequire.call(module, frameworkPath);
@@ -57,6 +59,53 @@ const extensionFacade = {
 	}
 };
 
+function isDownloadCommand(cmd) {
+	return /(?:^|\/)(?:DepotDownloader|steamcmd(?:\.sh)?)$/i.test(String(cmd || ""));
+}
+
+function spawnStreaming(cmd, args, opts) {
+	args = args || [];
+	opts = opts || {};
+	if (!isDownloadCommand(cmd)) {
+		return originalRequire.call(module, procPath).spawnStreaming(cmd, args, opts);
+	}
+	return new Promise((resolve, reject) => {
+		let child;
+		try {
+			child = spawn(cmd, args, {
+				stdio: ["ignore", "pipe", "pipe"],
+				shell: false,
+				cwd: opts.cwd,
+				env: opts.env
+			});
+		} catch (err) {
+			reject(err);
+			return;
+		}
+		const downloadConsole = engine.createDownloadConsole((text) => console.log(text));
+		const spin = setInterval(() => downloadConsole.tick(), 200);
+		if (typeof spin.unref === "function") spin.unref();
+		const stdout = engine.createLineSplitter((line) => downloadConsole.push(line));
+		const stderr = engine.createLineSplitter((line) => downloadConsole.push(line));
+		let settled = false;
+		const finish = (err, code, signal) => {
+			if (settled) return;
+			settled = true;
+			clearInterval(spin);
+			stdout.end();
+			stderr.end();
+			downloadConsole.end();
+			if (err) reject(err);
+			else if (code === 0) resolve({ code });
+			else reject(new Error(cmd + " exited with code " + code + (signal ? " (signal " + signal + ")" : "")));
+		};
+		child.stdout.on("data", (buf) => stdout.push(buf.toString("utf8")));
+		child.stderr.on("data", (buf) => stderr.push(buf.toString("utf8")));
+		child.on("error", (err) => finish(err));
+		child.on("exit", (code, signal) => finish(null, code, signal));
+	});
+}
+
 Module.prototype.require = function(id) {
 	if (typeof id === "string") {
 		try {
@@ -64,6 +113,7 @@ Module.prototype.require = function(id) {
 			if (resolved === frameworkPath) return frameworkFacade;
 			if (resolved === oxidePath) return oxideFacade;
 			if (resolved === extensionPath) return extensionFacade;
+			if (resolved === procPath) return { spawnStreaming };
 		} catch (err) {}
 	}
 	return originalRequire.apply(this, arguments);

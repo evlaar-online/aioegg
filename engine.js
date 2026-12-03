@@ -156,6 +156,92 @@ function createFrameworkFacade(upstream) {
 	};
 }
 
+// Wings only forwards a console line after a newline, and the panel prints each
+// line with xterm writeln. A carriage-return spinner never reaches the screen.
+// The next progress line moves the cursor up and erases the previous one, so
+// the percent stays on a single row. Startup output is left alone.
+const DOWNLOAD_SPIN = ["_", "\\", "|", "/"];
+const DOWNLOAD_REDRAW = "\u001b[1A\u001b[2K";
+
+function wholeDownloadPercent(raw) {
+	const whole = Math.floor(Number(raw));
+	if (!Number.isFinite(whole)) return 0;
+	return Math.max(0, Math.min(100, whole));
+}
+
+function classifyDownloadLine(line) {
+	const text = String(line == null ? "" : line).replace(/\r/g, "").trim();
+	if (!text) return null;
+	if (/^Validating\s+\//.test(text)) return null;
+	const filePercent = text.match(/^(\d+(?:\.\d+)?)%\s+\//);
+	if (filePercent) return { kind: "progress", label: "Download", percent: wholeDownloadPercent(filePercent[1]) };
+	const steamPercent = text.match(/^Update state\b.*\bprogress:\s*(\d+(?:\.\d+)?)(?:\s|\(|$)/i);
+	if (steamPercent) return { kind: "progress", label: "Steam", percent: wholeDownloadPercent(steamPercent[1]) };
+	return { kind: "line", text };
+}
+
+function createDownloadConsole(write) {
+	let active = false;
+	let label = "";
+	let percent = -1;
+	let frame = 0;
+
+	function paint(replace) {
+		const spin = DOWNLOAD_SPIN[frame];
+		frame = (frame + 1) % DOWNLOAD_SPIN.length;
+		const text = spin + " " + label + " " + percent + "%";
+		write(replace ? DOWNLOAD_REDRAW + text : text);
+	}
+
+	return {
+		push(raw) {
+			const item = classifyDownloadLine(raw);
+			if (!item) return;
+			if (item.kind === "line") {
+				active = false;
+				write(item.text);
+				return;
+			}
+			const replace = active && label === item.label;
+			const changed = !replace || percent !== item.percent;
+			label = item.label;
+			percent = item.percent;
+			if (!active || changed) {
+				paint(replace);
+				active = true;
+			}
+		},
+		tick() {
+			if (active) paint(true);
+		},
+		end() {
+			active = false;
+		}
+	};
+}
+
+function createLineSplitter(onLine) {
+	let rest = "";
+	function drain() {
+		let nl = rest.indexOf("\n");
+		while (nl !== -1) {
+			onLine(rest.slice(0, nl));
+			rest = rest.slice(nl + 1);
+			nl = rest.indexOf("\n");
+		}
+	}
+	return {
+		push(chunk) {
+			rest += String(chunk == null ? "" : chunk).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+			drain();
+		},
+		end() {
+			if (rest) onLine(rest);
+			rest = "";
+		}
+	};
+}
+
 async function installOxideZip(url, deps) {
 	await deps.fetchToFile(url, "/home/container/umod.zip");
 	await deps.spawnStreaming("unzip", ["-o", "-q", "umod.zip"], { cwd: "/home/container" });
@@ -177,5 +263,9 @@ module.exports = {
 	oxideUpdatePlan,
 	ferriteExtensionPlan,
 	createFrameworkFacade,
-	installOxideZip
+	installOxideZip,
+	classifyDownloadLine,
+	createDownloadConsole,
+	DOWNLOAD_REDRAW,
+	createLineSplitter
 };

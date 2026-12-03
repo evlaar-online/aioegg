@@ -200,6 +200,29 @@ for (const eggName of eggs) {
 	const oxideOk = bash(guard + "\nBRANCH=new-engine; FRAMEWORK=oxide; reject_unsupported_engine", {});
 	assert.strictEqual(oxideOk.status, 0, oxideOk.stderr);
 
+	assert.match(script, /quiet_download/);
+	assert.match(script, /2>&1 \| quiet_download/);
+	assert.match(script, /\\033\[1A\\033\[2K/);
+	const quietStart = script.indexOf("quiet_download()");
+	const quietEnd = script.indexOf("/mnt/server/DepotDownloader/DepotDownloader");
+	const quietRun = bash(script.slice(quietStart, quietEnd) + "\nprintf '%s' \"$SAMPLE\" | quiet_download\n", {
+		SAMPLE: [
+			"Got depot",
+			"Validating /home/container/a.fblk",
+			" 10.10% /home/container/a.fblk",
+			" 10.90% /home/container/b.fblk",
+			" 11.00% /home/container/c.fblk",
+			"Total downloaded: 10 bytes",
+			"ERROR: disk full"
+		].join("\n") + "\n"
+	});
+	assert.strictEqual(quietRun.status, 0, quietRun.stderr);
+	assert.deepStrictEqual(panelRows(quietRun.stdout), [
+		"Got depot",
+		"/ Download 11%",
+		"Total downloaded: 10 bytes",
+		"ERROR: disk full"
+	]);
 	assert.match(script, /BETA_FLAGS="-beta \$\{BRANCH\}"/);
 	assert.match(script, /-branch "\$\{BRANCH\}"/);
 	assert.match(script, /\$\{BETA_FLAGS\}/);
@@ -236,6 +259,67 @@ for (const eggName of eggs) {
 	assert.match(minimalStartup, /-carbon\.rootdir "carbon"/);
 }
 
+function panelRows(output) {
+	const rows = [];
+	let row = 0;
+	function apply(data) {
+		let index = 0;
+		while (index < data.length) {
+			if (data.startsWith(engine.DOWNLOAD_REDRAW.slice(0, 4), index)) {
+				row = Math.max(0, row - 1);
+				index += 4;
+				continue;
+			}
+			if (data.startsWith(engine.DOWNLOAD_REDRAW.slice(4), index)) {
+				while (rows.length <= row) rows.push("");
+				rows[row] = "";
+				index += 4;
+				continue;
+			}
+			const next = data.indexOf("\u001b", index);
+			const chunk = next === -1 ? data.slice(index) : data.slice(index, next);
+			while (rows.length <= row) rows.push("");
+			rows[row] += chunk;
+			index += chunk.length;
+		}
+	}
+	const lines = String(output).split("\n");
+	if (lines[lines.length - 1] === "") lines.pop();
+	for (const line of lines) {
+		apply(line);
+		row += 1;
+	}
+	return rows.slice(0, row);
+}
+
+const drawn = [];
+const view = engine.createDownloadConsole((text) => drawn.push(text));
+view.push("Validating /home/container/a.fblk");
+view.push(" 4.10% /home/container/a.fblk");
+view.push(" 4.80% /home/container/b.fblk");
+view.tick();
+view.push(" 5.20% /home/container/c.fblk");
+view.push("Disconnected from Steam");
+view.push(" 6.00% /home/container/d.fblk");
+assert.deepStrictEqual(panelRows(drawn.join("\n") + "\n"), [
+	"| Download 5%",
+	"Disconnected from Steam",
+	"/ Download 6%"
+]);
+const steam = [];
+const steamView = engine.createDownloadConsole((text) => steam.push(text));
+steamView.push("Update state (0x61) downloading, progress: 12.10 (1 / 2)");
+steamView.push("Update state (0x61) downloading, progress: 12.80 (1 / 2)");
+steamView.tick();
+steamView.push("Update state (0x61) downloading, progress: 100.00 (2 / 2)");
+steamView.push("ERROR: disk full");
+assert.deepStrictEqual(panelRows(steam.join("\n") + "\n"), [
+	"| Steam 100%",
+	"ERROR: disk full"
+]);
+assert.strictEqual(engine.classifyDownloadLine("Total downloaded: 10 bytes").text, "Total downloaded: 10 bytes");
+assert.strictEqual(engine.classifyDownloadLine("Validating /a"), null);
+
 const dockerfile = fs.readFileSync("./Dockerfile", "utf8");
 assert.match(dockerfile, /COPY engine\.js \/engine\.js/);
 assert.match(dockerfile, /CMD \["node", "\/engine-preload\.js"\]/);
@@ -244,6 +328,10 @@ assert.match(preload, /require\("\/entrypoint\.js"\)/);
 assert.match(preload, /frameworkPath/);
 assert.match(preload, /oxidePath/);
 assert.match(preload, /extensionPath/);
+assert.match(preload, /procPath/);
+assert.match(preload, /createDownloadConsole/);
+assert.match(preload, /downloadConsole\.tick/);
+assert.match(preload, /isDownloadCommand/);
 assert.match(preload, /installOxideZip/);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine.js"]).status, 0);
 assert.strictEqual(spawnSync(process.execPath, ["--check", "engine-preload.js"]).status, 0);
