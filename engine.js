@@ -156,6 +156,53 @@ function createFrameworkFacade(upstream) {
 	};
 }
 
+// DepotDownloader prints one "Validating" line and one percent line per file.
+// SteamCMD already collapses that to a progress reading. Keep one line per
+// whole percent and pass errors and summaries through.
+function createDownloadLogFilter() {
+	let lastKey = "";
+	return function filterDownloadLine(line) {
+		const text = String(line == null ? "" : line).replace(/\r/g, "").trim();
+		if (!text) return null;
+		if (/^Validating\s+\//.test(text)) return null;
+		const filePercent = text.match(/^(\d+(?:\.\d+)?)%\s+\//);
+		if (filePercent) return emitPercent("Download progress", filePercent[1]);
+		const steamPercent = text.match(/^Update state\b.*\bprogress:\s*(\d+(?:\.\d+)?)(?:\s|\(|$)/i);
+		if (steamPercent) return emitPercent("Steam download", steamPercent[1]);
+		return text;
+	};
+
+	function emitPercent(label, raw) {
+		const whole = Math.max(0, Math.min(100, Math.floor(Number(raw))));
+		const key = label + ":" + whole;
+		if (key === lastKey) return null;
+		lastKey = key;
+		return label + ": " + whole + "%";
+	}
+}
+
+function createLineSplitter(onLine) {
+	let rest = "";
+	function drain() {
+		let nl = rest.indexOf("\n");
+		while (nl !== -1) {
+			onLine(rest.slice(0, nl));
+			rest = rest.slice(nl + 1);
+			nl = rest.indexOf("\n");
+		}
+	}
+	return {
+		push(chunk) {
+			rest += String(chunk == null ? "" : chunk).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+			drain();
+		},
+		end() {
+			if (rest) onLine(rest);
+			rest = "";
+		}
+	};
+}
+
 async function installOxideZip(url, deps) {
 	await deps.fetchToFile(url, "/home/container/umod.zip");
 	await deps.spawnStreaming("unzip", ["-o", "-q", "umod.zip"], { cwd: "/home/container" });
@@ -177,5 +224,7 @@ module.exports = {
 	oxideUpdatePlan,
 	ferriteExtensionPlan,
 	createFrameworkFacade,
-	installOxideZip
+	installOxideZip,
+	createDownloadLogFilter,
+	createLineSplitter
 };
