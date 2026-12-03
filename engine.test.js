@@ -321,6 +321,9 @@ assert.strictEqual(engine.classifyDownloadLine("Total downloaded: 10 bytes").tex
 assert.strictEqual(engine.classifyDownloadLine("Validating /a"), null);
 
 const dockerfile = fs.readFileSync("./Dockerfile", "utf8");
+assert.match(dockerfile, /debian:trixie-slim/);
+assert.match(dockerfile, /COPY --from=egg \/entrypoint\.js \/entrypoint\.js/);
+assert.match(dockerfile, /COPY --from=egg \/js \/js/);
 assert.match(dockerfile, /COPY engine\.js \/engine\.js/);
 assert.match(dockerfile, /CMD \["node", "\/engine-preload\.js"\]/);
 const preload = fs.readFileSync("./engine-preload.js", "utf8");
