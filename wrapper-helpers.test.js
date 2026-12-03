@@ -404,7 +404,8 @@ assert.deepStrictEqual(Object.keys(egg.docker_images), [
 	"ghcr.io/evlaar-online/aioegg-staging:staging"
 ]);
 assert.match(egg.startup, /tr '\[:upper:\]' '\[:lower:\]'/);
-assert.match(egg.startup, /^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated/);
+assert.match(egg.startup, /^\.\/RustDedicated /);
+assert.doesNotMatch(egg.startup, /^\( chmod /);
 assert.doesNotMatch(egg.startup, /MODDING_ROOT/);
 assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 assert.match(egg.startup, /-logfile - /);

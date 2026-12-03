@@ -220,6 +220,17 @@ function createDownloadConsole(write) {
 	};
 }
 
+// The image expands STARTUP with `eval echo "$STARTUP"`. A leading
+// `( chmod ... );` is parsed as shell syntax, the pipeline still exits 0,
+// and wrapper.js is left with an empty command. The wrapper marks
+// RustDedicated executable after DepotDownloader, so drop that guard here.
+function startupForExpansion(startup) {
+	return String(startup == null ? "" : startup).replace(
+		/^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated 2>\/dev\/null \|\| true \); /,
+		""
+	);
+}
+
 function createLineSplitter(onLine) {
 	let rest = "";
 	function drain() {
@@ -267,5 +278,6 @@ module.exports = {
 	classifyDownloadLine,
 	createDownloadConsole,
 	DOWNLOAD_REDRAW,
+	startupForExpansion,
 	createLineSplitter
 };

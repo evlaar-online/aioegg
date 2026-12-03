@@ -12,6 +12,7 @@ const frameworkPath = "/js/helpers/framework.js";
 const oxidePath = "/js/sections/update_oxide.js";
 const extensionPath = "/js/sections/extension_download.js";
 const procPath = "/js/utils/proc.js";
+const startupPath = "/js/sections/replace_startup_variables.js";
 const { spawn } = require("child_process");
 
 const originalRequire = Module.prototype.require;
@@ -19,6 +20,19 @@ const upstreamFramework = originalRequire.call(module, frameworkPath);
 const upstreamOxide = originalRequire.call(module, oxidePath);
 const upstreamExtensions = originalRequire.call(module, extensionPath);
 const frameworkFacade = engine.createFrameworkFacade(upstreamFramework);
+const upstreamStartup = originalRequire.call(module, startupPath);
+const startupFacade = {
+	replaceStartupVariables() {
+		const previous = process.env.STARTUP;
+		process.env.STARTUP = engine.startupForExpansion(previous);
+		try {
+			return upstreamStartup.replaceStartupVariables();
+		} finally {
+			if (previous === undefined) delete process.env.STARTUP;
+			else process.env.STARTUP = previous;
+		}
+	}
+};
 
 const oxideFacade = {
 	async updateOxide() {
@@ -114,6 +128,7 @@ Module.prototype.require = function(id) {
 			if (resolved === oxidePath) return oxideFacade;
 			if (resolved === extensionPath) return extensionFacade;
 			if (resolved === procPath) return { spawnStreaming };
+			if (resolved === startupPath) return startupFacade;
 		} catch (err) {}
 	}
 	return originalRequire.apply(this, arguments);
