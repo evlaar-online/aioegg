@@ -394,14 +394,15 @@ assert.match(wrapper, /closeSocketQuietly\(socket\)/);
 assert.match(wrapper, /if \(!line \|\| hasLogTimestamp\(line\)\) continue;/);
 
 const egg = JSON.parse(fs.readFileSync("./egg-rust--all-in-one4-0.json", "utf8"));
-assert.strictEqual(egg.name, "GA Rust 1.0");
+assert.strictEqual(egg.name, "GA Rust 2.1");
 assert.strictEqual(
 	egg.meta.update_url,
 	"https://raw.githubusercontent.com/evlaar-online/aioegg/master/egg-rust--all-in-one4-0.json"
 );
-assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg:production"]);
-assert.ok(egg.docker_images["ghcr.io/evlaar-online/aioegg-staging:staging"]);
-assert.ok(egg.docker_images["ghcr.io/sturdystubs/aioegg:production"]);
+assert.deepStrictEqual(Object.keys(egg.docker_images), [
+	"ghcr.io/evlaar-online/aioegg:production",
+	"ghcr.io/evlaar-online/aioegg-staging:staging"
+]);
 assert.match(egg.startup, /tr '\[:upper:\]' '\[:lower:\]'/);
 assert.match(egg.startup, /^\( chmod 755 RustDedicated bin\/linux-x64\/RustDedicated/);
 assert.doesNotMatch(egg.startup, /MODDING_ROOT/);
