@@ -17,6 +17,8 @@ const {
 	stampLogLines,
 	unstampedLogLine,
 	ensureDedicatedExecutables,
+	carbonRestartRequested,
+	carbonRelaunchDecision,
 	closeSocketQuietly
 } = require("./wrapper-helpers");
 
@@ -220,10 +222,8 @@ function followUnityLog(logPath) {
 followUnityLog(unityLogPath);
 ensureDedicatedExecutables(fs);
 
-const gameProcess = spawn(spawnCmd, spawnArgs, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: process.env
-});
+let gameProcess = null;
+const carbonRestart = { requested: false, relaunches: 0 };
 // If MONO_LOGGING is enabled, tee raw stdout/stderr to mono-debug.log as a fallback
 let monoLogStream = null;
 if (_monoLogging) {
@@ -234,24 +234,54 @@ if (_monoLogging) {
     }
 }
 
+function observeGameLine(line) {
+	if (carbonRestartRequested(line)) carbonRestart.requested = true;
+}
+
 // Stdout supplies the player log. Stderr is a separate source so an identical
 // Unity/Carbon line on both streams is kept once, while a stderr-only error still prints.
-gameProcess.stdout.on("data", createGameOutputHandler(writePanel, filterLine, () => monoLogStream));
-gameProcess.stderr.on("data", createGameOutputHandler(writeStderr, filterLine, () => monoLogStream));
-gameProcess.on('exit', function (code, signal) {
-	exited = true;
-	stopRconLifecycle();
+function startGame() {
+	gameProcess = spawn(spawnCmd, spawnArgs, {
+		stdio: ['ignore', 'pipe', 'pipe'],
+		env: process.env
+	});
+	gameProcess.stdout.on("data", createGameOutputHandler((line) => {
+		observeGameLine(line);
+		writePanel(line);
+	}, filterLine, () => monoLogStream));
+	gameProcess.stderr.on("data", createGameOutputHandler((line) => {
+		observeGameLine(line);
+		writeStderr(line);
+	}, filterLine, () => monoLogStream));
+	gameProcess.on('exit', function (code, signal) {
+		if (carbonRelaunchDecision({
+			requested: carbonRestart.requested,
+			relaunches: carbonRestart.relaunches,
+			code,
+			signal
+		})) {
+			carbonRestart.requested = false;
+			carbonRestart.relaunches += 1;
+			writePanel("Carbon patched the assemblies and stopped so they can load. Starting Rust again in this same boot.");
+			startGame();
+			return;
+		}
 
-	if (code) writePanel("Main game process exited with code " + code);
-	else if (signal) writePanel("Main game process exited from signal " + signal);
-    if (monoLogStream) {
-        try { monoLogStream.end(); } catch {}
-    }
-	try { rl.close(); } catch {}
-	process.stdin.pause();
-	closeConsoleLog();
-	process.exitCode = typeof code === "number" ? code : 1;
-});
+		exited = true;
+		stopRconLifecycle();
+
+		if (code) writePanel("Main game process exited with code " + code);
+		else if (signal) writePanel("Main game process exited from signal " + signal);
+		if (monoLogStream) {
+			try { monoLogStream.end(); } catch {}
+		}
+		try { rl.close(); } catch {}
+		process.stdin.pause();
+		closeConsoleLog();
+		process.exitCode = typeof code === "number" ? code : 1;
+	});
+}
+startGame();
 
 process.on('exit', function (code) {
 	if (!exited) {
