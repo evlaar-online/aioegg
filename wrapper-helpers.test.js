@@ -373,7 +373,7 @@ assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "M
 assert.match(egg.startup, /-logfile - /);
 const gameEngine = egg.variables.find((variable) => variable.env_variable === "ENGINE");
 assert.strictEqual(gameEngine.default_value, "unity");
-assert.match(gameEngine.rules, /^required\|in:Unity,Ferrite,unity,ferrite$/);
+assert.match(gameEngine.rules, /^required\|in:unity,ferrite$/);
 assert.doesNotMatch(gameEngine.rules, /regex:/);
 assert.match(egg.scripts.installation.script, /new-engine/);
 assert.doesNotMatch(egg.startup, /LOG_FILE/);

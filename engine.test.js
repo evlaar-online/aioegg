@@ -20,9 +20,7 @@ function assertChoiceRule(rules, choices) {
 	assert.match(rules, /^required\|in:/);
 	assert.doesNotMatch(rules, /regex:/);
 	const listed = rules.slice("required|in:".length).split(",");
-	for (const choice of choices) {
-		assert.ok(listed.includes(choice), rules + " missing " + choice);
-	}
+	assert.deepStrictEqual(listed, choices);
 }
 
 function extractMarked(script, name) {
@@ -208,16 +206,16 @@ for (const eggName of eggs) {
 	const engineVar = egg.variables.find((variable) => variable.env_variable === "ENGINE");
 	assert.ok(engineVar, eggName);
 	assert.strictEqual(engineVar.default_value, "unity");
-	assertChoiceRule(engineVar.rules, ["Unity", "Ferrite", "unity", "ferrite"]);
+	assertChoiceRule(engineVar.rules, ["unity", "ferrite"]);
 	assert.match(engineVar.description, /new-engine/);
 	assert.match(engineVar.description, /Oxide/);
 	const frameworkVar = egg.variables.find((variable) => variable.env_variable === "FRAMEWORK");
-	assertChoiceRule(frameworkVar.rules, ["Vanilla", "Oxide", "Carbon", "Carbon-Minimal", "vanilla", "oxide", "carbon", "carbon-minimal"]);
+	assertChoiceRule(frameworkVar.rules, ["vanilla", "oxide", "carbon", "carbon-minimal"]);
 	assert.ok(frameworkVar.rules.split("|").pop().split(",").includes(frameworkVar.default_value));
 	assert.match(frameworkVar.description, /oxide folder/);
 	assert.strictEqual(egg.variables.find((variable) => variable.env_variable === "MODDING_ROOT"), undefined);
 	const version = egg.variables.find((variable) => variable.env_variable === "VERSION");
-	assertChoiceRule(version.rules, ["public", "release", "staging", "aux01-staging", "aux02", "Public", "Release", "Staging", "Aux01-Staging", "Aux02"]);
+	assertChoiceRule(version.rules, ["public", "release", "staging", "aux01-staging", "aux02"]);
 	assert.match(version.description, /Ignored when Game Engine is Ferrite/);
 
 	const startup = egg.startup;

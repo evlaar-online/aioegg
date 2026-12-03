@@ -196,32 +196,32 @@
         },
         {
             "name": "Modding Framework",
-            "description": "Oxide, Carbon, Carbon-Minimal, or Vanilla. Upper or lower case is accepted. Oxide always uses the oxide folder and Carbon always uses the carbon folder. Unity installs the normal Oxide or Carbon build. Ferrite installs the Ferrite Oxide build. Carbon has no Ferrite build.",
+            "description": "Oxide, Carbon, Carbon-Minimal, or Vanilla. Oxide always uses the oxide folder and Carbon always uses the carbon folder. Unity installs the normal Oxide or Carbon build. Ferrite installs the Ferrite Oxide build. Carbon has no Ferrite build.",
             "env_variable": "FRAMEWORK",
             "default_value": "carbon",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:Vanilla,Oxide,Carbon,Carbon-Minimal,vanilla,oxide,carbon,carbon-minimal",
+            "rules": "required|in:vanilla,oxide,carbon,carbon-minimal",
             "field_type": "text"
         },
         {
             "name": "Game Engine",
-            "description": "Unity or Ferrite. Upper or lower case is accepted. Unity uses the normal Oxide and Carbon builds and the Version branch. Ferrite uses Steam branch new-engine and the Ferrite Oxide build. Carbon is not available on Ferrite.",
+            "description": "Unity or Ferrite. Unity uses the normal Oxide and Carbon builds and the Version branch. Ferrite uses Steam branch new-engine and the Ferrite Oxide build. Carbon is not available on Ferrite.",
             "env_variable": "ENGINE",
             "default_value": "unity",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:Unity,Ferrite,unity,ferrite",
+            "rules": "required|in:unity,ferrite",
             "field_type": "text"
         },
         {
             "name": "Version",
-            "description": "Choose which beta version to use for your server. Public is the current version of Rust and should be used for live servers unless you're running a staging server of some sort. Ignored when Game Engine is Ferrite. Upper or lower case is accepted.",
+            "description": "Choose which beta version to use for your server. Public is the current version of Rust and should be used for live servers unless you're running a staging server of some sort. Ignored when Game Engine is Ferrite.",
             "env_variable": "VERSION",
             "default_value": "public",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|in:public,release,staging,aux01-staging,aux02,Public,Release,Staging,Aux01-Staging,Aux02",
+            "rules": "required|in:public,release,staging,aux01-staging,aux02",
             "field_type": "text"
         },
         {
